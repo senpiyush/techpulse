@@ -16,33 +16,45 @@ const aiRoutes = require("./routes/aiRoutes");
 
 const app = express();
 
-// Trust proxy (useful for hosted environments)
 app.set("trust proxy", 1);
 
-// CORS Configuration
+// Allowed frontend origins
 const allowedOrigins = [
   process.env.CLIENT_URL,
   "http://localhost:5173",
 ].filter(Boolean);
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
+// Allow this project's Vercel deployment URLs
+const isAllowedVercelOrigin = (origin) => {
+  return /^https:\/\/techpulse(?:-[a-z0-9-]+)?-senpiyushs-projects\.vercel\.app$/.test(
+    origin
+  );
+};
 
-      return callback(new Error("Not allowed by CORS"));
-    },
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
+// CORS Configuration
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (
+      !origin ||
+      allowedOrigins.includes(origin) ||
+      isAllowedVercelOrigin(origin)
+    ) {
+      return callback(null, true);
+    }
+
+    console.error("Blocked CORS origin:", origin);
+    return callback(new Error("Not allowed by CORS"));
+  },
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
+
+app.use(cors(corsOptions));
 
 // Body Parser
 app.use(express.json());
 
-// Health Check Route
+// Health Check
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -84,7 +96,6 @@ const startServer = async () => {
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`TechPulse server running on port ${PORT}`);
     });
-
   } catch (error) {
     console.error("Server startup failed:", error.message);
     process.exit(1);
